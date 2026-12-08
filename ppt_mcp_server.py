@@ -2613,20 +2613,77 @@ def generate_presentation_pipeline(
     research_data: Dict[str, Any],
     path: str,
     theme: str = "lumbini",
-    render_images: bool = True
+    render_images: bool = True,
+    audience: str = "Executive Leadership",
+    decision: str = "Approve recommended approach",
+    selected_skills: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """
-    End-to-End Orchestrator: Runs Stages 1 through 7 with automatic fix loop
-    to generate an executive-ready deck matching the reference standard.
+    End-to-End Governed Orchestrator:
+    Brief -> Audience & Decision -> Thinking Principles -> Storyline -> Visual Choice -> Build -> Render -> Review -> Delivery.
+    Produces an editable native PPTX plus an internal .governance.json traceability and reproducibility record.
     """
+    from design_system.principles import select_and_apply_principles, check_principle_name_leakage
+    from pipeline.governance import (
+        verify_native_editability,
+        build_traceability_record,
+        build_generation_record,
+        save_governance_record,
+    )
+
+    principles_report = select_and_apply_principles(
+        brief=brief,
+        research_data=research_data,
+        audience=audience,
+        decision=decision,
+        scenario_type=research_data.get("scenario_type", "general"),
+    )
     storyline = StorylinePlanner.plan_proposal_storyline(brief, research_data)
+    storyline["principles_report"] = principles_report
+
     renderer = DeckRenderer(theme_name=theme)
     out_path = renderer.render(storyline, path)
     qa_report = QualityGate.audit_deck(out_path, spec=storyline, render_images=render_images)
+    editability = verify_native_editability(out_path)
+    leakage = check_principle_name_leakage(out_path, allow_principle_names=False)
+
+    traceability = build_traceability_record(
+        brief=brief,
+        research_data=research_data,
+        storyline=storyline,
+        principles_report=principles_report,
+    )
+    skills_used = selected_skills or [
+        "governed-presentation-orchestration",
+        "lumbini-design-system",
+        "presentation-storytelling",
+        "pptx-render-and-qa",
+    ]
+    gen_record = build_generation_record(
+        brief=brief,
+        research_data=research_data,
+        output_path=out_path,
+        theme=theme,
+        audience=audience,
+        decision=decision,
+        selected_skills=skills_used,
+        principles_report=principles_report,
+        traceability=traceability,
+        editability=editability,
+        qa_report=qa_report,
+    )
+    gov_path = save_governance_record(out_path, gen_record)
+
     return {
         "status": qa_report.get("status", "SUCCESS"),
         "presentation_path": out_path,
-        "qa_report": qa_report
+        "governance_path": gov_path,
+        "qa_report": qa_report,
+        "native_editability": editability,
+        "principle_leakage_clean": leakage["clean"],
+        "principles_applied": principles_report["mandatory_applied"] + principles_report["contextual_selected"],
+        "conflicts_surfaced": principles_report["conflicts_surfaced"],
+        "input_sha256": gen_record["inputs"]["input_sha256"],
     }
 
 
