@@ -75,10 +75,11 @@ class StorylinePlanner:
             domain_core = f"{solution} Integration & Delivery"
             hub_sub = "Clean-Core SAP S/4HANA"
 
+        req_count = min(4, max(len(challenges), len(outcomes)))
         req_items = []
-        for idx in range(max(len(challenges), len(outcomes), 3)):
-            ch = challenges[idx] if idx < len(challenges) else challenges[-1]
-            out = outcomes[idx] if idx < len(outcomes) else outcomes[-1]
+        for idx in range(req_count):
+            ch = challenges[idx] if idx < len(challenges) else "Operational bottleneck"
+            out = outcomes[idx] if idx < len(outcomes) else "Measurable improvement"
             req_items.append({
                 "requirement": f"Priority {idx + 1}",
                 "today": ch,
@@ -298,6 +299,29 @@ class StorylinePlanner:
                 "evidence_keys": [k for k in ("estimates", "client_name") if k in research_data],
             },
         ]
+
+        # Dynamic slide count pruning driven by Parkinson's Law / max_slides budget
+        target_slides = int(research_data.get("max_slides", 10))
+        if target_slides < len(slides):
+            # Core anchor roles always kept (in narrative order): context, requirements, solution_architecture, delivery_roadmap, commercials_governance
+            # Optional middle roles pruned in reverse priority order: data_migration -> erp_assessment -> executive_visibility -> product_proof -> assumptions
+            prune_order = [
+                "data_migration",
+                "erp_assessment",
+                "executive_visibility",
+                "product_proof",
+                "assumptions",
+            ]
+            for role_to_drop in prune_order:
+                if len(slides) <= target_slides:
+                    break
+                slides = [s for s in slides if s.get("role") != role_to_drop]
+
+            if len(slides) > target_slides:
+                slides = slides[:target_slides]
+
+            for new_idx, s in enumerate(slides, 1):
+                s["slide_number"] = new_idx
 
         return {
             "deck_theme": "lumbini",

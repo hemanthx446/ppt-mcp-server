@@ -239,7 +239,7 @@ class LumbiniPrimitives:
 
         if os.path.exists(self.theme.ILLUS_PATH):
             try:
-                slide.shapes.add_picture(self.theme.ILLUS_PATH, Inches(0.25), Inches(0.2), Inches(2.8), Inches(2.9))
+                slide.shapes.add_picture(self.theme.ILLUS_PATH, Inches(0.35), Inches(0.25), Inches(2.15), Inches(2.22))
             except Exception:
                 pass
 
@@ -250,7 +250,7 @@ class LumbiniPrimitives:
                 pass
 
         # Title (uses native title placeholder if available to avoid 'Click to add title' prompts)
-        t_box = self._find_or_create_title_box(slide, Inches(0.9), Inches(2.45), Inches(9.6), Inches(2.0))
+        t_box = self._find_or_create_title_box(slide, Inches(0.9), Inches(2.65), Inches(9.6), Inches(1.85))
         tf_t = t_box.text_frame
         tf_t.word_wrap = True
         tf_t.margin_left = tf_t.margin_right = tf_t.margin_top = tf_t.margin_bottom = 0

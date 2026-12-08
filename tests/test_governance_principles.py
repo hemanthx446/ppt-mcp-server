@@ -121,6 +121,50 @@ class TestGovernedThinkingPrinciples(unittest.TestCase):
             self.assertEqual(len(rec["inputs"]["input_sha256"]), 64)
             self.assertIn("git_branch", rec["versions"])
 
+    def test_dynamic_slide_count_pruning(self):
+        for target in (5, 7):
+            res = StorylinePlanner.plan_proposal_storyline(
+                "SAP S/4HANA & MES modernization",
+                {
+                    "client_name": "Benchmark Corp",
+                    "solution_name": "Clean-Core SAP & MES",
+                    "challenges": ["Silos", "Manual handoffs"],
+                    "desired_outcomes": ["Unified telemetry", "Automated flow"],
+                    "max_slides": target,
+                },
+            )
+            self.assertEqual(res["total_slides"], target)
+            self.assertEqual([s["slide_number"] for s in res["slides"]], list(range(1, target + 1)))
+            roles = [s["role"] for s in res["slides"]]
+            self.assertEqual(roles[0], "context")
+            self.assertEqual(roles[-1], "commercials_governance")
+
+    def test_cover_illustration_does_not_overlap_title(self):
+        from pipeline.renderer import DeckRenderer
+        storyline = StorylinePlanner.plan_proposal_storyline(
+            "Long Multi-Line Benchmark Presentation Title for Cover Spacing Check",
+            {
+                "client_name": "Benchmark Manufacturing Group",
+                "solution_name": "Enterprise SAP S/4HANA & ISA-95 MES Platform",
+                "max_slides": 5,
+            },
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_pptx = os.path.join(tmpdir, "cover_check.pptx")
+            DeckRenderer("lumbini").render(storyline, out_pptx)
+            prs = Presentation(out_pptx)
+            cover = prs.slides[0]
+            illus_bottom = None
+            title_top = None
+            for shp in cover.shapes:
+                if shp.shape_type == 13 and shp.left.inches < 2.0:  # PICTURE on top-left
+                    illus_bottom = shp.top.inches + shp.height.inches
+                if shp.has_text_frame and "Benchmark Manufacturing" in shp.text_frame.text:
+                    title_top = shp.top.inches
+            self.assertIsNotNone(illus_bottom)
+            self.assertIsNotNone(title_top)
+            self.assertGreaterEqual(title_top, illus_bottom)
+
 
 if __name__ == "__main__":
     unittest.main()
