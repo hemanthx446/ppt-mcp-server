@@ -50,11 +50,14 @@ class TestGovernedThinkingPrinciples(unittest.TestCase):
     def test_storyline_planner_backward_compatibility(self):
         res = StorylinePlanner.plan_proposal_storyline(
             "SAP S/4HANA modernization proposal",
-            {"client_name": "Acme Steel", "solution_name": "SAP S/4HANA"},
+            {"client_name": "Acme Steel", "solution_name": "SAP S/4HANA", "challenges": ["Silos"], "desired_outcomes": ["Visibility"]},
         )
         self.assertEqual(res["total_slides"], 10)
         self.assertIn("principles_report", res)
         self.assertIn("slides", res)
+        for s in res["slides"]:
+            self.assertTrue(s.get("title"), f"Slide {s.get('slide_number')} missing title")
+            self.assertTrue(s.get("action_title"), f"Slide {s.get('slide_number')} missing action_title")
 
     def test_native_editability_and_leakage_checks(self):
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -1,5 +1,9 @@
 import os
+import shutil
+import tempfile
+import zipfile
 from typing import Dict, Any, Optional
+from lxml import etree
 from pptx import Presentation
 
 from design_system.lumbini.tokens import get_lumbini_theme, LumbiniTheme
@@ -363,4 +367,30 @@ class DeckRenderer:
 
         prs.save(output_path)
         apply_lumbini_theme_to_pptx(output_path)
+        self._ensure_powerpoint_compatible_order(output_path)
         return output_path
+
+    @staticmethod
+    def _ensure_powerpoint_compatible_order(abs_path: str):
+        """Ensure valid XML element order in presentation.xml for PowerPoint COM stability."""
+        pns = "http://schemas.openxmlformats.org/presentationml/2006/main"
+        tmp_dir = tempfile.mkdtemp(prefix="pptx_order_")
+        try:
+            tmp_out = os.path.join(tmp_dir, "fixed.pptx")
+            with zipfile.ZipFile(abs_path, "r") as zin, zipfile.ZipFile(tmp_out, "w", zipfile.ZIP_DEFLATED) as zout:
+                for item in zin.infolist():
+                    data = zin.read(item.filename)
+                    if item.filename == "ppt/presentation.xml":
+                        root = etree.fromstring(data)
+                        nm = root.find(f"{{{pns}}}notesMasterIdLst")
+                        sl = root.find(f"{{{pns}}}sldIdLst")
+                        if nm is not None and sl is not None:
+                            root.remove(nm)
+                            idx = list(root).index(sl) + 1
+                            root.insert(idx, nm)
+                        data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+                    zout.writestr(item, data)
+            with open(tmp_out, "rb") as src, open(abs_path, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
