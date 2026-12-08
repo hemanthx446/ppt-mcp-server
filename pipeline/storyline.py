@@ -1,5 +1,6 @@
 import re
 from typing import List, Dict, Any, Optional, Tuple
+from design_system.principles import select_and_apply_principles
 
 class StorylinePlanner:
     """
@@ -134,10 +135,20 @@ class StorylinePlanner:
             }
         ]
 
+        principles_report = select_and_apply_principles(
+            brief=brief,
+            research_data=research_data,
+            audience=research_data.get("audience", "Executive Leadership"),
+            decision=research_data.get("decision", "Approve recommended approach"),
+            scenario_type=research_data.get("scenario_type", "proposal"),
+            max_slides_budget=int(research_data.get("max_slides", len(slides))),
+        )
+
         return {
             "deck_theme": "lumbini",
             "client_name": client,
             "solution_name": solution,
             "total_slides": len(slides),
-            "slides": slides
+            "slides": slides,
+            "principles_report": principles_report,
         }
